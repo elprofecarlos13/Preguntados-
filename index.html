@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Preguntados Educativo - Juego de trivia escolar sin anuncios ni costos. Creado por el Profesor Carlos Simancas.">
+    <meta name="author" content="Profesor Carlos Simancas">
+    <title>Preguntados Educativo</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Encabezado -->
+    <header class="main-header">
+        <div class="header-content">
+            <h1>🎓 Preguntados Educativo</h1>
+            <p class="credits">Creado por el <strong>Profesor Carlos Simancas</strong></p>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="game-container">
+        
+        <!-- ==================== PANTALLA 1: INICIO ==================== -->
+        <section id="screen-home" class="screen active">
+            <div class="card welcome-card">
+                <div class="logo">🧠</div>
+                <h2>¡Bienvenido, Estudiante!</h2>
+                <p class="subtitle">Demuestra tus conocimientos en todas las materias.</p>
+                
+                <div class="form-group">
+                    <label for="player-name">Ingresa tu nombre o apodo:</label>
+                    <input type="text" id="player-name" placeholder="Ej: Ana, Pedro, ElProfe..." maxlength="20" autocomplete="off">
+                    <small class="error-msg" id="name-error">Por favor ingresa un nombre válido.</small>
+                </div>
+
+                <button class="btn btn-primary btn-large" onclick="app.startGame()">
+                    ▶️ Iniciar Juego
+                </button>
+                
+                <button class="btn btn-secondary" onclick="app.showRanking()">
+                    🏆 Ver Ranking General
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== PANTALLA 2: CATEGORÍAS ==================== -->
+        <section id="screen-categories" class="screen">
+            <div class="card">
+                <h2>📚 Selecciona una Materia</h2>
+                <p class="subtitle">Elige el área de conocimiento que quieres reforzar.</p>
+                
+                <div class="categories-grid" id="categories-grid">
+                    <!-- Se genera dinámicamente desde app.js -->
+                </div>
+
+                <button class="btn btn-back" onclick="app.goHome()">
+                    ← Volver al Inicio
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== PANTALLA 3: PREGUNTA ==================== -->
+        <section id="screen-question" class="screen">
+            <div class="card question-card">
+                <!-- Barra de progreso y puntos -->
+                <div class="game-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Puntos en ronda:</span>
+                        <span class="stat-value" id="round-points">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Pregunta:</span>
+                        <span class="stat-value"><span id="current-q">1</span> / <span id="total-q">5</span></span>
+                    </div>
+                </div>
+
+                <!-- Categoría actual -->
+                <div class="category-badge" id="current-category-badge">
+                    Categoría
+                </div>
+
+                <!-- Pregunta -->
+                <div class="question-text" id="question-text">
+                    Cargando pregunta...
+                </div>
+
+                <!-- Opciones -->
+                <div class="options-grid" id="options-grid">
+                    <!-- Se genera dinámicamente -->
+                </div>
+                <!-- Poderes y zona segura -->
+                <div class="power-panel">
+                    <button class="power-btn" id="btn-shield" onclick="app.activateShield()">
+                        🛡️ Escudo (2 preguntas) <span class="uses" id="uses-shield">×1</span>
+                    </button>
+                    <button class="power-btn danger" id="btn-sabotage" onclick="app.openSabotageModal()">
+                        💥 Afectar rival <span class="uses" id="uses-sabotage">×1</span>
+                    </button>
+                    <button class="power-btn" onclick="app.saveAndExit()">
+                        💾 Guardar y Salir
+                    </button>
+                </div>
+                <div class="power-hint" id="power-hint">
+                    Zona segura activa: en las primeras 2 preguntas no pierdes puntos.
+                </div>
+                <div class="power-undo" id="power-undo">
+                    <button class="power-undo-btn hidden" id="btn-undo" onclick="app.undoLastAction()">↶ Deshacer último poder</button>
+                </div>
+
+                <!-- Modal: seleccionar competidor -->
+                <div id="modal-sabotage" class="modal hidden" role="dialog" aria-modal="true">
+                    <div class="modal-content">
+                        <h3>Selecciona un competidor para afectar</h3>
+                        <div id="modal-players-list" class="modal-list">
+                            <!-- Lista dinámica -->
+                        </div>
+                        <div class="modal-actions">
+                            <button class="btn btn-secondary" onclick="app.closeSabotageModal()">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+                </div>
+
+                <!-- Retroalimentación -->
+                <div class="feedback" id="feedback">
+                    <div class="feedback-icon" id="feedback-icon"></div>
+                    <div class="feedback-text" id="feedback-text"></div>
+                </div>
+
+                <!-- Botón siguiente -->
+                <button class="btn btn-primary btn-next hidden" id="btn-next" onclick="app.nextQuestion()">
+                    Siguiente →
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== PANTALLA 4: REPORTE Y RANKING ==================== -->
+        <section id="screen-report" class="screen">
+            <div class="card report-card">
+                <h2>📊 Reporte de la Ronda</h2>
+                
+                <div class="report-summary">
+                    <div class="report-item">
+                        <span class="report-label">Jugador:</span>
+                        <span class="report-value" id="report-player">-</span>
+                    </div>
+                    <div class="report-item">
+                        <span class="report-label">Puntos en esta ronda:</span>
+                        <span class="report-value highlight" id="report-round-points">0</span>
+                    </div>
+                    <div class="report-item">
+                        <span class="report-label">Respuestas correctas:</span>
+                        <span class="report-value" id="report-correct">0 / 5</span>
+                    </div>
+                    <div class="report-item">
+                        <span class="report-label">Total acumulado:</span>
+                        <span class="report-value highlight-total" id="report-total-points">0</span>
+                    </div>
+                </div>
+
+                <div class="ranking-section">
+                    <h3>🏆 Ranking General</h3>
+                    <div class="table-container">
+                        <table class="ranking-table" id="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Jugador</th>
+                                    <th>Puntos</th>
+                                    <th>Fecha</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ranking-body">
+                                <!-- Se genera dinámicamente -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="empty-ranking" id="empty-ranking">Aún no hay registros. ¡Sé el primero!</p>
+                </div>
+
+                <div class="report-actions">
+                    <button class="btn btn-primary" onclick="app.playAgain()">
+                        🔄 Jugar Otra Ronda
+                    </button>
+                    <button class="btn btn-secondary" onclick="app.goHome()">
+                        🏠 Menú Principal
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="main-footer">
+        <div class="footer-content">
+            <p><strong>Creado por el Profesor Carlos Simancas</strong></p>
+            <p class="license">
+                Licenciado bajo <a href="LICENSE" target="_blank">GNU General Public License v3.0</a> · 
+                Open Source · Sin publicidad · Sin costos
+            </p>
+            <p class="year">© 2026</p>
+        </div>
+    </footer>
+
+    <!-- Botones flotantes: Home (ir arriba) y Cancelar partida -->
+    <div class="fab-container" aria-hidden="false">
+        <button class="fab-btn fab-home" title="Ir al inicio" onclick="app.scrollToTop()">🏠</button>
+        <button class="fab-btn fab-cancel" title="Cancelar partida" onclick="app.cancelGame()">✖️</button>
+    </div>
+
+    <!-- Scripts -->
+    <script src="preguntas.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
