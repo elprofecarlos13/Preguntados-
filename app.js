@@ -1,7 +1,8 @@
 /**
  * PREGUNTADOS EDUCATIVO - Lógica del Juego
  * Autor: Profesor Carlos Simancas
- * Licencia: GNU General Public License v3.0
+ * Copyright (C) 2026 Profesor Carlos Simancas
+ * SPDX-License-Identifier: GPL-3.0-or-later
  * 
  * Descripción: Maneja la navegación SPA, la lógica de preguntas,
  * puntuación, aleatorización y persistencia en LocalStorage.
@@ -22,11 +23,16 @@ const app = {
         pointsPerWrong: 2,
         safeZoneQuestions: 2,
         shieldQuestionsLeft: 0,
-        answered: false
+        answered: false,
+        roundActive: false,
+        activeScreen: 'screen-home'
     },
 
     // ---------- Constantes ----------
     STORAGE_KEY: 'preguntados_educativo_ranking',
+    // Cache de sesión: permite jugar si el navegador bloquea el almacenamiento.
+    rankingCache: [],
+    memoryOnlyRanking: false,
 
     // ---------- Inicialización ----------
     init() {
@@ -38,19 +44,26 @@ const app = {
         this.state.powerCosts = { shield: 3, sabotage: 5 };
         this.state.lastAction = null; // para undo
         this.loadActionLog();
+        document.body.dataset.screen = this.state.activeScreen;
     },
 
     // ---------- Navegación entre pantallas ----------
     showScreen(screenId) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(screenId).classList.add('active');
+        this.state.activeScreen = screenId;
+        document.body.dataset.screen = screenId;
         window.scrollTo(0, 0);
+        document.getElementById(screenId).querySelector('h2')?.focus({ preventScroll: true });
     },
 
     goHome() {
         this.resetRoundState();
+        this.state.playerName = '';
+        this.state.basePoints = 0;
         document.getElementById('player-name').value = '';
         document.getElementById('name-error').classList.remove('visible');
+        document.getElementById('player-name').removeAttribute('aria-invalid');
         this.showScreen('screen-home');
     },
 
@@ -60,6 +73,7 @@ const app = {
     },
 
     cancelGame() {
+        if (!this.state.roundActive) { this.goHome(); return; }
         const total = (this.state.basePoints || 0) + (this.state.roundPoints || 0);
         const ok = confirm(`¿Deseas cancelar la partida actual? Se guardarán ${total} puntos en el ranking.`);
         if (!ok) return;
@@ -80,16 +94,19 @@ const app = {
 
     startGame() {
         const nameInput = document.getElementById('player-name');
-        const name = nameInput.value.trim();
+        const name = nameInput.value.trim().normalize('NFC').replace(/\s+/g, ' ');
         const errorMsg = document.getElementById('name-error');
 
-        if (!name || name.length < 2) {
+        if (name.length < 2 || name.length > 20) {
             errorMsg.classList.add('visible');
+            nameInput.setAttribute('aria-invalid', 'true');
             nameInput.focus();
             return;
         }
 
         errorMsg.classList.remove('visible');
+        nameInput.removeAttribute('aria-invalid');
+        this.resetRoundState();
         this.state.playerName = name;
         // Guardar puntos base del jugador (para evitar doble conteo)
         this.state.basePoints = this.getPlayerTotal(this.state.playerName) || 0;
@@ -116,7 +133,9 @@ const app = {
     },
 
     selectCategory(categoryKey) {
+        if (this.state.activeScreen !== 'screen-categories' || !this.state.playerName || !Object.hasOwn(BANCO_PREGUNTAS, categoryKey)) return;
         this.state.currentCategory = categoryKey;
+        this.state.basePoints = this.getPlayerTotal(this.state.playerName);
         this.prepareQuestions();
         this.showScreen('screen-question');
         this.renderQuestion();
@@ -124,19 +143,31 @@ const app = {
 
     // ---------- Preparación de preguntas ----------
     prepareQuestions() {
-        const allQuestions = [...BANCO_PREGUNTAS[this.state.currentCategory].preguntas];
-        // Aleatorizar (Fisher-Yates)
-        for (let i = allQuestions.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [allQuestions[i], allQuestions[j]] = [allQuestions[j], allQuestions[i]];
-        }
-        // Tomar solo las primeras N
-        this.state.questions = allQuestions.slice(0, this.state.totalQuestionsPerRound);
+        const allQuestions = this.shuffle(BANCO_PREGUNTAS[this.state.currentCategory].preguntas);
+        // Las opciones también se barajan: se conserva el índice correcto.
+        this.state.questions = allQuestions.slice(0, this.state.totalQuestionsPerRound).map(q => {
+            const order = this.shuffle(q.opciones.map((_, index) => index));
+            return { ...q, opciones: order.map(i => q.opciones[i]), correcta: order.indexOf(q.correcta) };
+        });
+        this.state.roundActive = this.state.questions.length > 0;
         this.state.currentQuestionIndex = 0;
         this.state.roundPoints = 0;
         this.state.correctAnswers = 0;
         this.state.shieldQuestionsLeft = 0;
         this.state.answered = false;
+    },
+
+    shuffle(items) {
+        const copy = [...items];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    },
+
+    updatePoints() {
+        document.getElementById('round-points').textContent = this.state.roundPoints;
     },
 
     // ---------- Poderes y zonas de seguridad ----------
@@ -153,7 +184,7 @@ const app = {
         if (inSafeZone) {
             hint.textContent = 'Zona segura activa: en las primeras 2 preguntas no pierdes puntos.';
         } else if (shieldActive) {
-            hint.textContent = 'Escudo activo: la próxima pregunta no te descuenta puntos.';
+            hint.textContent = `Escudo activo: quedan ${this.state.shieldQuestionsLeft} pregunta(s) protegida(s).`;
         } else {
             hint.textContent = 'Sin protección: cada error resta 2 puntos.';
         }
@@ -161,12 +192,12 @@ const app = {
         const noShieldUses = !(this.state.powerUsesLeft && this.state.powerUsesLeft.shield > 0);
         const noSabUses = !(this.state.powerUsesLeft && this.state.powerUsesLeft.sabotage > 0);
 
-        shieldBtn.disabled = shieldActive || this.state.answered || noShieldUses;
-        sabotageBtn.disabled = this.state.answered || noSabUses;
+        shieldBtn.disabled = !this.state.roundActive || shieldActive || this.state.answered || noShieldUses;
+        sabotageBtn.disabled = !this.state.roundActive || this.state.answered || noSabUses;
     },
 
     activateShield() {
-        if (this.state.answered) return;
+        if (!this.state.roundActive || this.state.answered || this.state.shieldQuestionsLeft > 0) return;
         if (this.state.powerUsesLeft.shield <= 0) {
             this.showFeedback(false, 'No te quedan usos de Escudo.');
             return;
@@ -179,6 +210,7 @@ const app = {
             return;
         }
 
+        const previous = { roundPoints: this.state.roundPoints, basePoints: this.state.basePoints, shieldQuestionsLeft: this.state.shieldQuestionsLeft };
         // deducir coste preferentemente de roundPoints
         if (this.state.roundPoints >= cost) {
             this.state.roundPoints -= cost;
@@ -190,7 +222,8 @@ const app = {
 
         this.state.shieldQuestionsLeft = 2;
         this.state.powerUsesLeft.shield--;
-        this.state.lastAction = { type: 'shield', cost };
+        this.state.lastAction = { type: 'shield', cost, previous };
+        this.updatePoints();
         this.addActionLog(this.state.playerName, `Activó Escudo (-${cost} pts)`);
         this.showFeedback(true, `🛡️ Escudo activado: las próximas 2 preguntas no descuentan puntos. Coste: -${cost}`);
         this.updatePowerState();
@@ -198,7 +231,7 @@ const app = {
     },
     // Abre modal para seleccionar competidor desde ranking
     openSabotageModal() {
-        if (this.state.answered) return;
+        if (!this.state.roundActive || this.state.answered) return;
         if (this.state.powerUsesLeft.sabotage <= 0) {
             this.showFeedback(false, 'No te quedan usos de Afectar rival.');
             return;
@@ -214,7 +247,9 @@ const app = {
             if (entry.name.toLowerCase() === self) return;
             const div = document.createElement('div');
             div.className = 'modal-item';
-            div.innerHTML = `<span>${this.escapeHtml(entry.name)}</span>`;
+            const label = document.createElement('span');
+            label.textContent = entry.name;
+            div.appendChild(label);
             const btn = document.createElement('button');
             btn.className = 'btn btn-primary';
             btn.textContent = `-5 pts`;
@@ -223,17 +258,39 @@ const app = {
             list.appendChild(div);
         });
 
+        if (!list.children.length) {
+            this.showFeedback(false, 'Todavía no hay otro jugador en el ranking.');
+            return;
+        }
         modal.classList.remove('hidden');
+        modal.querySelector('h3')?.focus();
+        modal.onkeydown = e => {
+            if (e.key === 'Escape') { e.preventDefault(); this.closeSabotageModal(); }
+            if (e.key === 'Tab') {
+                const buttons = [...modal.querySelectorAll('button:not([disabled])')];
+                if (!buttons.length) return;
+                const first = buttons[0], last = buttons[buttons.length - 1];
+                if (e.shiftKey && (document.activeElement === first || !buttons.includes(document.activeElement))) {
+                    e.preventDefault(); last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault(); first.focus();
+                }
+            }
+        };
     },
 
     closeSabotageModal() {
         const modal = document.getElementById('modal-sabotage');
+        const wasOpen = !modal.classList.contains('hidden');
         modal.classList.add('hidden');
+        modal.onkeydown = null;
+        if (wasOpen) document.getElementById('btn-sabotage').focus({ preventScroll: true });
     },
 
     applySabotage(targetName) {
+        if (!this.state.roundActive || this.state.answered) return;
         const cleaned = String(targetName).trim();
-        if (!cleaned) return;
+        if (!cleaned || cleaned.toLowerCase() === this.state.playerName.toLowerCase()) return;
 
         // comprobar usos y coste
         if (this.state.powerUsesLeft.sabotage <= 0) {
@@ -251,6 +308,15 @@ const app = {
             return;
         }
 
+        const ranking = this.getRanking();
+        const targetIndex = ranking.findIndex(r => r.name.toLowerCase() === cleaned.toLowerCase());
+        if (targetIndex < 0) {
+            this.showFeedback(false, `No se encontró a ${cleaned} en el ranking.`);
+            return;
+        }
+        const previous = { roundPoints: this.state.roundPoints, basePoints: this.state.basePoints };
+        const oldPoints = ranking[targetIndex].points;
+
         // aplicar coste al jugador que usa el poder (preferir roundPoints)
         if (this.state.roundPoints >= cost) {
             this.state.roundPoints -= cost;
@@ -261,15 +327,7 @@ const app = {
         }
 
         // aplicar penalización al objetivo en ranking
-        const ranking = this.getRanking();
-        const targetIndex = ranking.findIndex(r => r.name.toLowerCase() === cleaned.toLowerCase());
-        if (targetIndex < 0) {
-            this.showFeedback(false, `No se encontró a ${cleaned} en el ranking.`);
-            return;
-        }
-
         const target = ranking[targetIndex];
-        const oldPoints = Number(target.points || 0);
         target.points = Math.max(0, oldPoints - penalty);
         target.totalPoints = target.points;
         target.date = new Date().toLocaleDateString('es-ES');
@@ -277,23 +335,25 @@ const app = {
 
         // guardar cambios
         ranking.sort((a, b) => b.totalPoints - a.totalPoints);
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(ranking.slice(0, 50)));
+        this.persistRanking(ranking);
 
         // registrar acción y permitir deshacer
         this.state.powerUsesLeft.sabotage--;
-        const action = { type: 'sabotage', target: target.name, penalty, cost, timestamp: Date.now() };
+        const actualPenalty = oldPoints - target.points;
+        const action = { type: 'sabotage', target: target.name, penalty: actualPenalty, cost, previous, timestamp: Date.now() };
         this.state.lastAction = action;
-        this.addActionLog(this.state.playerName, `Afectó a ${target.name}: -${penalty} pts (coste ${cost})`);
+        this.addActionLog(this.state.playerName, `Afectó a ${target.name}: -${actualPenalty} pts (coste ${cost})`);
 
-        this.showFeedback(true, `💥 Has afectado a ${target.name}: -${penalty} puntos. Coste: -${cost}`);
+        this.showFeedback(true, `💥 Has afectado a ${target.name}: -${actualPenalty} puntos. Coste: -${cost}`);
         this.closeSabotageModal();
+        this.updatePoints();
         this.updatePowerState();
         this.saveLiveScore();
     },
 
     undoLastAction() {
         const last = this.state.lastAction;
-        if (!last) {
+        if (!this.state.roundActive || this.state.answered || !last) {
             this.showFeedback(false, 'No hay acción reciente para deshacer.');
             return;
         }
@@ -301,34 +361,28 @@ const app = {
         if (last.type === 'sabotage') {
             const ranking = this.getRanking();
             const idx = ranking.findIndex(r => r.name.toLowerCase() === last.target.toLowerCase());
-            if (idx >= 0) {
-                ranking[idx].points = Number(ranking[idx].points || 0) + last.penalty;
-                ranking[idx].totalPoints = ranking[idx].points;
-                ranking.sort((a, b) => b.totalPoints - a.totalPoints);
-                localStorage.setItem(this.STORAGE_KEY, JSON.stringify(ranking.slice(0, 50)));
-                // devolver coste al jugador
-                const refund = last.cost || 0;
-                this.state.roundPoints += refund;
-                this.addActionLog(this.state.playerName, `Deshizo sabotaje a ${last.target}: +${last.penalty} pts, refund ${refund}`);
-                this.state.lastAction = null;
-                this.showFeedback(true, 'Acción deshecha. Se devolvieron puntos.');
-                this.updatePowerState();
-                this.saveLiveScore();
+            if (idx < 0) {
+                this.showFeedback(false, 'No se encontró al jugador afectado.');
                 return;
             }
+            ranking[idx].points += last.penalty;
+            ranking[idx].totalPoints = ranking[idx].points;
+            this.persistRanking(ranking);
         } else if (last.type === 'shield') {
-            // devolver coste
-            const refund = last.cost || 0;
-            this.state.roundPoints += refund;
-            this.addActionLog(this.state.playerName, `Deshizo Escudo: +${refund} pts`);
-            this.state.lastAction = null;
-            this.showFeedback(true, 'Escudo deshecho. Puntos devueltos.');
-            this.updatePowerState();
-            this.saveLiveScore();
+            this.state.shieldQuestionsLeft = last.previous.shieldQuestionsLeft;
+        } else {
             return;
         }
-
-        this.showFeedback(false, 'No se pudo deshacer la última acción.');
+        // Las acciones se deshacen antes de contestar, sin duplicar puntos.
+        this.state.basePoints = last.previous.basePoints;
+        this.state.roundPoints = last.previous.roundPoints;
+        this.state.powerUsesLeft[last.type]++;
+        this.state.lastAction = null;
+        this.addActionLog(this.state.playerName, 'Deshizo el último poder.');
+        this.showFeedback(true, 'Acción deshecha. Se devolvieron los puntos y el uso.');
+        this.updatePoints();
+        this.updatePowerState();
+        this.saveLiveScore();
     },
 
     // ---------- Pantalla 3: Pregunta ----------
@@ -339,7 +393,7 @@ const app = {
         // Actualizar stats
         document.getElementById('round-points').textContent = this.state.roundPoints;
         document.getElementById('current-q').textContent = this.state.currentQuestionIndex + 1;
-        document.getElementById('total-q').textContent = this.state.totalQuestionsPerRound;
+        document.getElementById('total-q').textContent = this.state.questions.length;
 
         // Badge de categoría
         const badge = document.getElementById('current-category-badge');
@@ -370,25 +424,28 @@ const app = {
         document.getElementById('btn-next').classList.add('hidden');
         this.state.answered = false;
         this.updatePowerState();
+        document.getElementById('question-text').focus({ preventScroll: true });
     },
 
     getCategoryColor(colorClass) {
         const colors = {
-            'cat-lengua': '#E74C3C',
-            'cat-naturales': '#2ECC71',
-            'cat-sociales': '#F39C12',
-            'cat-matematicas': '#3498DB',
-            'cat-tecnologia': '#9B59B6',
-            'cat-entretenimiento': '#E91E63'
+            'cat-lengua': '#B42318',
+            'cat-naturales': '#187647',
+            'cat-sociales': '#8C4B06',
+            'cat-matematicas': '#19679F',
+            'cat-tecnologia': '#75448C',
+            'cat-entretenimiento': '#A81653', 'cat-cultura': '#245280'
         };
         return colors[colorClass] || '#6C5CE7';
     },
 
     handleAnswer(selectedIndex, btnElement) {
-        if (this.state.answered) return;
-        this.state.answered = true;
-
+        if (!this.state.roundActive || this.state.answered) return;
         const q = this.state.questions[this.state.currentQuestionIndex];
+        if (!q || !Number.isInteger(selectedIndex) || selectedIndex < 0 || selectedIndex >= q.opciones.length) return;
+        this.state.answered = true;
+        // No se puede deshacer un poder después de beneficiarse de él.
+        this.state.lastAction = null;
         const isCorrect = selectedIndex === q.correcta;
         const allBtns = document.querySelectorAll('.option-btn');
         const inSafeZone = this.state.currentQuestionIndex < this.state.safeZoneQuestions;
@@ -415,15 +472,16 @@ const app = {
             const penalty = protectedByZone ? 0 : this.state.pointsPerWrong;
 
             if (penalty > 0) {
-                this.state.roundPoints = Math.max(0, this.state.roundPoints - penalty);
-                this.showFeedback(false, `Incorrecto. Perdiste ${penalty} puntos. La respuesta era: ${q.opciones[q.correcta]}`);
+                const deducted = Math.min(this.state.roundPoints, penalty);
+                this.state.roundPoints -= deducted;
+                this.showFeedback(false, `Incorrecto. Perdiste ${deducted} puntos. La respuesta era: ${q.opciones[q.correcta]}`);
             } else {
-                if (shieldActive) {
-                    this.state.shieldQuestionsLeft = Math.max(0, this.state.shieldQuestionsLeft - 1);
-                }
-                this.showFeedback(false, `Zona segura: no perdiste puntos. La respuesta era: ${q.opciones[q.correcta]}`);
+                this.showFeedback(false, `${inSafeZone ? 'Zona segura' : 'Escudo'}: no perdiste puntos. La respuesta era: ${q.opciones[q.correcta]}`);
             }
         }
+
+        // El escudo dura dos preguntas contestadas, correctas o incorrectas.
+        if (shieldActive) this.state.shieldQuestionsLeft--;
 
         // Actualizar puntos en pantalla
         document.getElementById('round-points').textContent = this.state.roundPoints;
@@ -437,6 +495,7 @@ const app = {
         const nextBtn = document.getElementById('btn-next');
         nextBtn.textContent = isLast ? 'Ver Resultados →' : 'Siguiente →';
         nextBtn.classList.remove('hidden');
+        nextBtn.focus({ preventScroll: true });
     },
 
     showFeedback(isCorrect, message) {
@@ -451,6 +510,8 @@ const app = {
     },
 
     nextQuestion() {
+        if (!this.state.roundActive || !this.state.answered) return;
+        this.state.answered = false;
         this.state.currentQuestionIndex++;
 
         if (this.state.currentQuestionIndex >= this.state.questions.length) {
@@ -462,6 +523,8 @@ const app = {
 
     // ---------- Pantalla 4: Reporte ----------
     finishRound() {
+        if (!this.state.roundActive) return;
+        this.state.roundActive = false;
         // Guardar en LocalStorage: total acumulado = basePoints + roundPoints
         const totalAccum = (this.state.basePoints || 0) + (this.state.roundPoints || 0);
         this.saveScore(this.state.playerName, totalAccum);
@@ -470,7 +533,7 @@ const app = {
         document.getElementById('report-player').textContent = this.state.playerName;
         document.getElementById('report-round-points').textContent = this.state.roundPoints;
         document.getElementById('report-correct').textContent = 
-            `${this.state.correctAnswers} / ${this.state.totalQuestionsPerRound}`;
+            `${this.state.correctAnswers} / ${this.state.questions.length}`;
         
         const total = this.getPlayerTotal(this.state.playerName);
         document.getElementById('report-total-points').textContent = total;
@@ -486,11 +549,16 @@ const app = {
     },
 
     playAgain() {
+        if (!this.state.playerName) { this.goHome(); return; }
         this.resetRoundState();
+        this.state.basePoints = this.getPlayerTotal(this.state.playerName);
         this.showScreen('screen-categories');
     },
 
     resetRoundState() {
+        this.state.roundActive = false;
+        this.state.lastAction = null;
+        this.closeSabotageModal();
         this.state.currentCategory = null;
         this.state.questions = [];
         this.state.currentQuestionIndex = 0;
@@ -506,43 +574,58 @@ const app = {
 
     // ---------- LocalStorage: Ranking ----------
     getRanking() {
+        if (this.memoryOnlyRanking) return this.rankingCache.map(r => ({ ...r }));
         try {
             const data = localStorage.getItem(this.STORAGE_KEY);
-            return data ? JSON.parse(data) : [];
+            if (data === null) return this.rankingCache.map(r => ({ ...r }));
+            const parsed = JSON.parse(data);
+            if (!Array.isArray(parsed)) throw new Error('Ranking inválido');
+            const unique = new Map();
+            for (const entry of parsed) {
+                if (!entry || typeof entry.name !== 'string' || !entry.name.trim()) continue;
+                const name = entry.name.trim().normalize('NFC');
+                const value = Number(entry.points ?? entry.totalPoints);
+                if (!Number.isFinite(value)) continue;
+                const points = Math.max(0, value);
+                const row = { name, points, totalPoints: points, date: typeof entry.date === 'string' ? entry.date : '', timestamp: Number(entry.timestamp) || 0 };
+                const key = name.toLowerCase();
+                const old = unique.get(key);
+                if (!old || row.timestamp >= old.timestamp) unique.set(key, row);
+            }
+            this.rankingCache = [...unique.values()].sort((a, b) => b.points - a.points || a.timestamp - b.timestamp || a.name.localeCompare(b.name, 'es'));
         } catch (e) {
-            console.error('Error leyendo LocalStorage:', e);
-            return [];
+            console.warn('No se pudo leer el ranking local:', e);
+        }
+        return this.rankingCache.map(r => ({ ...r }));
+    },
+
+    persistRanking(ranking) {
+        this.rankingCache = ranking.map(r => ({ ...r })).sort((a, b) => b.points - a.points || a.timestamp - b.timestamp || a.name.localeCompare(b.name, 'es'));
+        try {
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.rankingCache));
+            this.memoryOnlyRanking = false;
+        } catch (e) {
+            this.memoryOnlyRanking = true;
+            console.warn('El ranking solo estará disponible durante esta sesión:', e);
         }
     },
 
     saveScore(playerName, points) {
+        if (typeof playerName !== 'string' || playerName.trim().length < 2) return;
         const ranking = this.getRanking();
         const now = new Date().toLocaleDateString('es-ES');
         const ts = Date.now();
-        const safePoints = Math.max(0, Number(points) || 0);
-
+        const value = Number(points);
+        const safePoints = Number.isFinite(value) ? Math.max(0, value) : 0;
         const existingIndex = ranking.findIndex(r => r.name.toLowerCase() === playerName.toLowerCase());
 
         if (existingIndex >= 0) {
-            ranking[existingIndex].points = safePoints;
-            ranking[existingIndex].date = now;
-            ranking[existingIndex].timestamp = ts;
+            ranking[existingIndex] = { ...ranking[existingIndex], points: safePoints, totalPoints: safePoints, date: now, timestamp: ts };
         } else {
-            ranking.push({ name: playerName, points: safePoints, totalPoints: 0, date: now, timestamp: ts });
+            ranking.push({ name: playerName, points: safePoints, totalPoints: safePoints, date: now, timestamp: ts });
         }
-
-        // Recalcular totales y ordenar
-        ranking.forEach(r => { r.totalPoints = r.points; });
-        ranking.sort((a, b) => b.totalPoints - a.totalPoints);
-
-        // Limitar a top 50
-        const trimmed = ranking.slice(0, 50);
-
-        try {
-            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(trimmed));
-        } catch (e) {
-            console.error('Error guardando en LocalStorage:', e);
-        }
+        // No borrar jugadores fuera del top 50.
+        this.persistRanking(ranking);
     },
 
     // Guarda el puntaje en progreso (basePoints + roundPoints)
@@ -579,7 +662,7 @@ const app = {
     getPlayerTotal(playerName) {
         const ranking = this.getRanking();
         const player = ranking.find(r => r.name.toLowerCase() === playerName.toLowerCase());
-        return player ? player.totalPoints : this.state.roundPoints;
+        return player ? player.totalPoints : 0;
     },
 
     renderRanking() {
@@ -595,17 +678,23 @@ const app = {
             if (emptyMsg) emptyMsg.classList.remove('visible');
 
             if (tbody) {
-                ranking.forEach((entry, index) => {
+                ranking.slice(0, 50).forEach((entry, index) => {
                     const tr = document.createElement('tr');
                     const rankClass = index === 0 ? 'rank-1' : index === 1 ? 'rank-2' : index === 2 ? 'rank-3' : '';
                     const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}`;
 
-                    tr.innerHTML = `
-                        <td class="${rankClass}">${medal}</td>
-                        <td>${this.escapeHtml(entry.name)}</td>
-                        <td><strong>${entry.totalPoints}</strong></td>
-                        <td>${entry.date}</td>
-                    `;
+                    [medal, entry.name, String(entry.totalPoints), entry.date].forEach((value, col) => {
+                        const cell = document.createElement('td');
+                        if (col === 0) cell.className = rankClass;
+                        if (col === 2) {
+                            const strong = document.createElement('strong');
+                            strong.textContent = value;
+                            cell.appendChild(strong);
+                        } else {
+                            cell.textContent = value;
+                        }
+                        tr.appendChild(cell);
+                    });
                     tbody.appendChild(tr);
                 });
             }
@@ -620,7 +709,7 @@ const app = {
         // mostrar/ocultar boton undo
         const btnUndo = document.getElementById('btn-undo');
         if (btnUndo) {
-            if (this.state.lastAction) btnUndo.classList.remove('hidden'); else btnUndo.classList.add('hidden');
+            if (this.state.roundActive && !this.state.answered && this.state.lastAction) btnUndo.classList.remove('hidden'); else btnUndo.classList.add('hidden');
         }
     },
 
@@ -645,3 +734,4 @@ const app = {
 document.addEventListener('DOMContentLoaded', () => {
     app.init();
 });
+

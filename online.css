@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+[hidden] { display: none !important; }
+.online-modes { display: grid; gap: .65rem; border: 0; margin-bottom: 1rem; text-align:left; }
+.online-modes legend {font-weight: 700; margin-bottom:.5rem}
+.online-mode { display:flex; align-items:center; gap:.7rem; padding:.85rem; border:2px solid #dfe6e9; border-radius:12px; cursor:pointer; }
+.online-mode:has(input:checked) {border-color:#5b4bc4; background:#f0eeff;}
+.online-mode input {width:1.25rem; height:1.25rem; accent-color:#5b4bc4; flex:none;}
+.online-mode strong,.online-mode small {display:block;}
+.online-mode small,#privacy-hint {color:#4d565b; line-height:1.4;}
+.online-info {font-size:.85rem; color:#465057; margin:1rem 0; padding:.75rem; background:#f4f5fa;border-radius:12px;}
+.online-session {display:flex; flex-wrap:wrap; justify-content:space-between; gap:.5rem; align-items:center; border-radius:12px; background:#f0eeff; color:#3d339d; padding:.8rem; margin-bottom:1.2rem; font-weight:700;}
+.online-session span {overflow-wrap:anywhere; min-width:0;}
+.online-notice {border-radius:12px; background:white; color:#47359b; padding:.75rem; margin-bottom:.75rem; border-left:4px solid #5b4bc4; overflow-wrap:anywhere;}
+.online-notice[data-error="true"] {color:#8e1d1d;border-color:#b42318;}
+.online-feedback { min-height:1.5rem; font-weight:600; margin:.65rem 0; overflow-wrap:anywhere; }
+.online-feedback[data-correct="true"] {color:#087953;}
+.online-feedback[data-correct="false"] {color:#b42318;}
+.online-rank-meta {margin:.7rem 0; font-size:.9rem;color:#515b65;}
+select {font:inherit; min-height:44px; padding:.65rem; border:2px solid #dfe6e9; border-radius:8px; width:100%;background:#fff;}
+a.btn {text-decoration:none;}
+#online-next {width:100%;}
+#online-report .ranking-table {min-width: 420px;}
+@media(max-width:480px){.online-session{font-size:.83rem}.online-mode{padding:.65rem}.online-mode small{font-size:.83rem}}
+
+.resume-panel {text-align:left; margin:1rem 0; border:1px solid #dfe6e9; border-radius:10px; padding:.65rem .8rem;}
+.resume-panel summary {cursor:pointer;font-weight:600;min-height:44px;display:list-item;align-content:center;}
+.resume-panel p,.resume-panel small {font-size:.86rem;color:#465057;}

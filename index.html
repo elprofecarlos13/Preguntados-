@@ -21,32 +21,38 @@
     <main class="game-container">
         
         <!-- ==================== PANTALLA 1: INICIO ==================== -->
-        <section id="screen-home" class="screen active">
+        <section id="screen-home" class="screen active" aria-labelledby="home-heading">
             <div class="card welcome-card">
                 <div class="logo">🧠</div>
-                <h2>¡Bienvenido, Estudiante!</h2>
+                <h2 id="home-heading" tabindex="-1">¡Bienvenido, Estudiante!</h2>
                 <p class="subtitle">Demuestra tus conocimientos en todas las materias.</p>
                 
                 <div class="form-group">
                     <label for="player-name">Ingresa tu nombre o apodo:</label>
-                    <input type="text" id="player-name" placeholder="Ej: Ana, Pedro, ElProfe..." maxlength="20" autocomplete="off">
-                    <small class="error-msg" id="name-error">Por favor ingresa un nombre válido.</small>
+                    <input type="text" id="player-name" placeholder="Ej: Ana, Pedro, ElProfe..." maxlength="20" autocomplete="off" aria-describedby="name-error" minlength="2" enterkeyhint="go">
+                    <small class="error-msg" id="name-error" role="alert">Por favor ingresa un nombre válido.</small>
                 </div>
 
                 <button class="btn btn-primary btn-large" onclick="app.startGame()">
-                    ▶️ Iniciar Juego
+                    ▶️ Jugar en este dispositivo
                 </button>
                 
                 <button class="btn btn-secondary" onclick="app.showRanking()">
-                    🏆 Ver Ranking General
+                    🏆 Ver ranking local
                 </button>
+                <div class="online-entry">
+                    <p>Compite con otros dispositivos, sin correo ni contraseña.</p>
+                    <a href="online.html?mode=class" class="btn btn-primary">🏫 Jugar por salón</a>
+                    <a href="online.html?mode=general" class="btn btn-secondary">🌎 Ranking general en línea</a>
+                    <a href="teacher.html" class="btn btn-back">🔐 Panel docente</a>
+                </div>
             </div>
         </section>
 
         <!-- ==================== PANTALLA 2: CATEGORÍAS ==================== -->
-        <section id="screen-categories" class="screen">
+        <section id="screen-categories" class="screen" aria-labelledby="categories-heading">
             <div class="card">
-                <h2>📚 Selecciona una Materia</h2>
+                <h2 id="categories-heading" tabindex="-1">📚 Selecciona una Materia</h2>
                 <p class="subtitle">Elige el área de conocimiento que quieres reforzar.</p>
                 
                 <div class="categories-grid" id="categories-grid">
@@ -60,7 +66,7 @@
         </section>
 
         <!-- ==================== PANTALLA 3: PREGUNTA ==================== -->
-        <section id="screen-question" class="screen">
+        <section id="screen-question" class="screen" aria-labelledby="question-text">
             <div class="card question-card">
                 <!-- Barra de progreso y puntos -->
                 <div class="game-stats">
@@ -80,9 +86,9 @@
                 </div>
 
                 <!-- Pregunta -->
-                <div class="question-text" id="question-text">
+                <h2 class="question-text" id="question-text" tabindex="-1">
                     Cargando pregunta...
-                </div>
+                </h2>
 
                 <!-- Opciones -->
                 <div class="options-grid" id="options-grid">
@@ -108,9 +114,9 @@
                 </div>
 
                 <!-- Modal: seleccionar competidor -->
-                <div id="modal-sabotage" class="modal hidden" role="dialog" aria-modal="true">
+                <div id="modal-sabotage" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-sabotage-heading">
                     <div class="modal-content">
-                        <h3>Selecciona un competidor para afectar</h3>
+                        <h3 id="modal-sabotage-heading" tabindex="-1">Selecciona un competidor para afectar</h3>
                         <div id="modal-players-list" class="modal-list">
                             <!-- Lista dinámica -->
                         </div>
@@ -119,11 +125,10 @@
                         </div>
                     </div>
                 </div>
-                </div>
 
                 <!-- Retroalimentación -->
-                <div class="feedback" id="feedback">
-                    <div class="feedback-icon" id="feedback-icon"></div>
+                <div class="feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true">
+                    <div class="feedback-icon" id="feedback-icon" aria-hidden="true"></div>
                     <div class="feedback-text" id="feedback-text"></div>
                 </div>
 
@@ -135,9 +140,9 @@
         </section>
 
         <!-- ==================== PANTALLA 4: REPORTE Y RANKING ==================== -->
-        <section id="screen-report" class="screen">
+        <section id="screen-report" class="screen" aria-labelledby="report-heading">
             <div class="card report-card">
-                <h2>📊 Reporte de la Ronda</h2>
+                <h2 id="report-heading" tabindex="-1">📊 Reporte de la Ronda</h2>
                 
                 <div class="report-summary">
                     <div class="report-item">
@@ -159,15 +164,15 @@
                 </div>
 
                 <div class="ranking-section">
-                    <h3>🏆 Ranking General</h3>
-                    <div class="table-container">
+                    <h3>🏆 Ranking local</h3>
+                    <div class="table-container" tabindex="0" aria-label="Ranking desplazable">
                         <table class="ranking-table" id="ranking-table">
                             <thead>
                                 <tr>
-                                    <th>#</th>
-                                    <th>Jugador</th>
-                                    <th>Puntos</th>
-                                    <th>Fecha</th>
+                                    <th scope="col">Pos.</th>
+                                    <th scope="col">Jugador</th>
+                                    <th scope="col">Puntos</th>
+                                    <th scope="col">Fecha</th>
                                 </tr>
                             </thead>
                             <tbody id="ranking-body">
@@ -196,17 +201,17 @@
         <div class="footer-content">
             <p><strong>Creado por el Profesor Carlos Simancas</strong></p>
             <p class="license">
-                Licenciado bajo <a href="LICENSE" target="_blank">GNU General Public License v3.0</a> · 
+                Licenciado bajo <a href="LICENSE" target="_blank" rel="noopener">GNU General Public License v3.0 o posterior</a> · 
                 Open Source · Sin publicidad · Sin costos
             </p>
-            <p class="year">© 2026</p>
+            <p class="year">© 2026–2027 · Versión 2.0 beta</p>
         </div>
     </footer>
 
     <!-- Botones flotantes: Home (ir arriba) y Cancelar partida -->
     <div class="fab-container" aria-hidden="false">
-        <button class="fab-btn fab-home" title="Ir al inicio" onclick="app.scrollToTop()">🏠</button>
-        <button class="fab-btn fab-cancel" title="Cancelar partida" onclick="app.cancelGame()">✖️</button>
+        <button class="fab-btn fab-home" title="Volver arriba" aria-label="Volver arriba" onclick="app.scrollToTop()">🏠</button>
+        <button class="fab-btn fab-cancel" title="Cancelar partida" aria-label="Cancelar partida" onclick="app.cancelGame()">✖️</button>
     </div>
 
     <!-- Scripts -->
@@ -214,3 +219,4 @@
     <script src="app.js"></script>
 </body>
 </html>
+

@@ -1,0 +1,7 @@
+# Public entry point uses opaque session token validation in SQL, NOT anonymous Auth.
+# This disables only the platform JWT check for this function; don't disable it elsewhere.
+[functions.preguntados]
+verify_jwt = false
+
+[functions.preguntados-docente]
+verify_jwt = false

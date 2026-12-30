@@ -781,3 +781,118 @@ body {
     white-space: nowrap;
     border-width: 0;
 }
+
+/* v2.0 — Responsive layout and accessible interaction */
+:root {
+    --cat-lengua: #B42318;
+    --cat-naturales: #187647;
+    --cat-sociales: #8C4B06;
+    --cat-matematicas: #19679F;
+    --cat-tecnologia: #75448C;
+    --cat-entretenimiento: #A81653;
+    --transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+body { min-height: 100vh; min-height: 100dvh; }
+.main-header { padding: .75rem 1rem; }
+.main-header h1 { line-height: 1.3; }
+.card { min-width: 0; }
+.categories-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.category-card, .option-btn, .power-btn, .btn { min-height: 44px; }
+.category-card, .option-btn, .power-btn, .btn, .report-value { overflow-wrap: anywhere; }
+.category-card, .option-btn, .power-btn { font-family: inherit; touch-action: manipulation; }
+.category-card { padding: 1.25rem .75rem; }
+.category-name { line-height: 1.35; }
+.game-stats { align-items: flex-start; gap: .5rem; }
+.stat-item { min-width: 0; flex: 1; }
+.stat-value { font-variant-numeric: tabular-nums; }
+.question-card .question-text { font-size: clamp(1.1rem, 2.5vw, 1.25rem); margin-bottom: 1rem; overflow-wrap: anywhere; }
+.category-badge { color: #fff; }
+.power-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.power-btn { min-width: 0; line-height: 1.35; }
+.power-undo-btn { min-height: 44px; }
+.modal { padding: 1rem; overflow-y: auto; }
+.modal-content { width: 100%; max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
+.modal-item { gap: .5rem; }
+.modal-item span { min-width: 0; overflow-wrap: anywhere; }
+.modal-item button { width: auto; min-width: 0; flex: 0 0 auto; margin: 0; padding: .7rem; }
+.table-container { max-width: 100%; }
+.ranking-table th, .ranking-table td { padding: .65rem; }
+.ranking-table td:nth-child(2) { overflow-wrap: anywhere; min-width: 6rem; }
+.ranking-table td:last-child { white-space: nowrap; }
+.ranking-table .rank-1 { color: #805C00; }
+.ranking-table .rank-2 { color: #535961; }
+.ranking-table .rank-3 { color: #854315; }
+.report-item { align-items: baseline; gap: 1rem; }
+.report-value { text-align: right; min-width: 0; }
+.report-value.highlight { color: #087953; }
+.report-actions .btn { min-width: 0; }
+.error-msg { color: #B42318; }
+.footer-content .year { color: #636e72; }
+.btn-next { background: #087953; }
+.btn-next:hover { background: #056843; }
+.fab-container { display: none; }
+body[data-screen="screen-question"] .fab-container { display: flex; }
+.fab-cancel { background: #B42318; }
+.fab-btn:focus-visible, .category-card:focus-visible { outline: 3px solid #172B4D; outline-offset: 3px; }
+
+@media (min-width: 1200px) {
+    .categories-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 768px) {
+    html { font-size: 16px; }
+    .main-header { padding: .65rem .75rem; }
+    .main-header h1 { font-size: clamp(1.1rem, 3.8vw, 1.25rem); }
+    .credits { font-size: .75rem; }
+    .game-container { padding: .75rem .65rem; }
+    .card { padding: 1.1rem .9rem; }
+    .card h2 { font-size: 1.4rem; }
+    .welcome-card .logo { font-size: 3rem; margin-bottom: .5rem; }
+    .subtitle { margin-bottom: 1rem; }
+    .categories-grid { gap: .65rem; margin-top: 1rem; }
+    .category-icon { font-size: 1.85rem; margin-bottom: .25rem; }
+    .category-name { font-size: .96rem; }
+    .game-stats { flex-direction: row; margin-bottom: .75rem; padding-bottom: .75rem; }
+    .stat-label { font-size: .7rem; letter-spacing: 0; line-height: 1.4; }
+    .question-card .question-text { font-size: 1.1rem; padding: .75rem; }
+    .category-badge { margin-bottom: .75rem; font-size: .75rem; max-width: 100%; }
+    .options-grid { gap: .5rem; }
+    .option-btn { padding: .75rem .9rem; }
+    .power-panel { gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .power-panel .power-btn:last-child { grid-column: 1 / -1; }
+    .power-btn { padding: .65rem .5rem; font-size: .88rem; }
+    .report-summary { padding: .8rem; margin-bottom: 1.25rem; }
+    .report-item { gap: .6rem; }
+    .report-label, .report-value { font-size: .9rem; }
+    .ranking-table th, .ranking-table td { padding: .5rem; font-size: .8rem; }
+    .ranking-table td:nth-child(2) { min-width: 4.5rem; }
+    .report-actions { margin-top: 1rem; gap: .65rem; }
+    .main-footer { padding: 1rem .75rem; }
+    body[data-screen="screen-question"] .fab-container { display: none; }
+}
+
+@media (max-width: 340px) {
+    .game-container { padding-inline: .45rem; }
+    .card { padding-inline: .65rem; }
+    .categories-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+    .main-header { position: static; }
+}
+
+@media (hover: none) {
+    .btn:hover, .category-card:hover, .power-btn:hover { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+}
+
+/* Entrada a los rankings en línea, sin modificar el modo local. */
+.online-entry { border-top: 1px solid #dfe6e9; padding-top: 1rem; margin-top: 1rem; }
+.online-entry p {font-size:.9rem;color:#465057;margin-bottom:.75rem;}
+.online-entry .btn {text-decoration:none;}
+:root { --cat-cultura: #245280; }
+.category-card.cat-cultura { background:linear-gradient(135deg,#245280,#153b62);color:white; }
